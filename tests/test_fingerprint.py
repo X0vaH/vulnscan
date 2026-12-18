@@ -35,3 +35,15 @@ def test_known_port_without_banner():
 def test_unknown_port_keeps_banner():
     s = identify(40000, "hello")
     assert (s.name, s.product, s.version, s.banner) == (None, None, None, "hello")
+
+
+def test_mariadb_is_not_mysql():
+    banner = "J\x00\x00\x00\n11.7.2-MariaDB\x00\x08\x00\x00\x00mysql_native_password\x00"
+    s = identify(3306, banner)
+    assert (s.name, s.product, s.version) == ("mysql", "MariaDB", "11.7.2")
+
+
+def test_real_mysql():
+    banner = "J\x00\x00\x00\n8.0.36\x00\x08\x00\x00\x00caching_sha2_password\x00"
+    s = identify(3306, banner)
+    assert (s.name, s.product, s.version) == ("mysql", "MySQL", "8.0.36")

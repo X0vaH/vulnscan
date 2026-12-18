@@ -1,1 +1,100 @@
 # vulnscan
+
+Analyseur de vulnérabilités réseau en Python. Il scanne un réseau, repère les machines, leurs ports TCP ouverts et
+les services qui tournent dessus, signale les configurations à risque, cherche au besoin les failles connues (CVE)
+et produit un rapport HTML lisible.
+
+> **Avertissement.** Scanner un réseau sans l'autorisation de son propriétaire peut être illégal (au Canada,
+> l'article 342.1 du Code criminel vise l'utilisation non autorisée d'un ordinateur). N'utilisez vulnscan que sur
+> vos propres réseaux ou dans un cadre autorisé (laboratoire, mandat de test d'intrusion). Par défaut, l'outil
+> refuse les adresses publiques.
+
+## Ce qu'il fait
+
+- **Découverte** : machines qui répondent, ports TCP ouverts, service et version (lecture des bannières).
+- **Alertes de configuration** : Telnet, FTP en clair, SMB, RDP, VNC, bases de données exposées, site sans HTTPS…
+  chacune avec une gravité (faible, moyenne, élevée) et un conseil de correction.
+- **Failles connues, sur demande** (`--cve`) : recherche dans la base publique [NVD](https://nvd.nist.gov/). Une CVE
+  n'est affichée que si NVD la relie à la version détectée. Sans `--cve`, rien ne sort sur internet.
+- **Deux moteurs** : un moteur Python maison (asyncio, sans droits administrateur) ou
+  [Nmap](https://nmap.org/) s'il est installé (`--moteur nmap`). Les deux donnent le même rapport.
+- **Rapports** : un fichier HTML autonome (aucune ressource externe, thème clair ou sombre) et un JSON.
+
+## Installation
+
+Python 3.11 ou plus récent.
+
+```powershell
+git clone https://github.com/X0vaH/vulnscan.git
+cd vulnscan
+python -m venv .venv
+.venv\Scripts\Activate.ps1      # Linux et macOS : source .venv/bin/activate
+pip install .
+```
+
+## Utilisation
+
+```powershell
+vulnscan 192.168.1.0/24                     # ~100 ports courants sur tout le réseau local
+vulnscan 192.168.1.10 -p 1-1024             # une machine, ports 1 à 1024
+vulnscan 192.168.1.10 -p 22,80,443 --cve    # avec recherche des failles connues
+vulnscan 192.168.1.0/24 --moteur nmap       # avec Nmap
+```
+
+Le rapport est écrit dans `rapport.html` et `rapport.json` (changer avec `-o`).
+
+| Option | Rôle |
+|---|---|
+| `cible` | adresse, plage CIDR (au plus /16) ou nom d'hôte |
+| `-p`, `--ports` | ports à tester : `22,80,1-1024` (défaut : une centaine de ports courants) |
+| `--moteur python\|nmap` | moteur de scan (défaut : `python`) |
+| `--cve` | chercher les failles connues dans NVD (connexion internet) |
+| `-o`, `--sortie` | nom des rapports, sans extension (défaut : `rapport`) |
+| `--delai` | délai d'attente par connexion, en secondes (défaut : 1) |
+| `--simultanes` | nombre de connexions simultanées (défaut : 200) |
+| `--autorise` | confirme que vous avez le droit de scanner une cible publique |
+
+**Clé NVD (facultative).** Sans clé, NVD limite à 5 requêtes par 30 secondes et vulnscan attend en conséquence.
+Avec une [clé gratuite](https://nvd.nist.gov/developers/request-an-api-key), mettez-la dans la variable
+d'environnement `NVD_API_KEY` ; ne l'écrivez jamais dans un fichier du dépôt. Les réponses sont gardées en cache
+(`%LOCALAPPDATA%\vulnscan\nvd` ou `~/.cache/vulnscan/nvd`).
+
+## Fonctionnement
+
+```
+cible ──► targets (garde-fous) ──► moteur python | nmap ──► modèle commun (Host, Port, Service)
+                                                              │
+                         rules (alertes) ◄────────────────────┤
+                         cve (NVD, avec --cve) ◄──────────────┤
+                                                              ▼
+                                                   rapport HTML + JSON
+```
+
+- Le moteur Python ouvre des connexions TCP complètes (*connect scan*) avec un nombre fixe de travailleurs asyncio :
+  la mémoire reste constante même sur un /16. Il lit ce que le service envoie (SSH, FTP, SMTP, MySQL…) ou envoie une
+  requête `HEAD` minimale sur les ports web.
+- Les bannières viennent du réseau, donc elles ne sont pas fiables : le rapport les échappe (Jinja2) et masque les
+  caractères de contrôle.
+- Une version qu'on n'a pas pu identifier est affichée « indisponible », jamais devinée.
+
+## Limites
+
+- TCP seulement (pas d'UDP), pas de scan furtif ni d'évasion de détection, pas d'exploitation : vulnscan observe,
+  il n'attaque pas.
+- La détection de version du moteur Python est plus simple que celle de Nmap.
+- Les descriptions des CVE sont en anglais (texte d'origine de NVD).
+
+## Développement
+
+```powershell
+pip install -e ".[dev]"
+ruff check . ; ruff format --check .
+pytest
+```
+
+Les tests n'utilisent aucun réseau réel : serveurs factices sur `127.0.0.1`, sortie Nmap et réponses NVD
+enregistrées (fictives, identifiants `CVE-0000-*`).
+
+## Licence
+
+[MIT](LICENSE)

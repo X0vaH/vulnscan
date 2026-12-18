@@ -37,7 +37,17 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ),
     ("smtp", "Postfix smtpd", re.compile(r"^220.*ESMTP Postfix", re.I)),
     ("smtp", "Exim smtpd", re.compile(r"^220.*Exim (?P<v>[\d.]+)", re.I)),
-    ("mysql", "MySQL", re.compile(r"(?P<v>\d+\.\d+\.\d+)[\w.-]*\x00.*mysql_native_password", re.S)),
+    # Poignée de main MySQL : octet 0x0a puis la version. MariaDB s'annonce aussi
+    # « 5.5.5-10.6.12-MariaDB » : on teste MariaDB d'abord pour ne pas les confondre.
+    ("mysql", "MariaDB", re.compile(r"\n(?:5\.5\.5-)?(?P<v>\d+\.\d+\.\d+)-MariaDB")),
+    (
+        "mysql",
+        "MySQL",
+        re.compile(
+            r"\n(?P<v>\d+\.\d+\.\d+)[\w.-]*\x00.*(?:mysql_native_password|caching_sha2_password)",
+            re.S,
+        ),
+    ),
     ("redis", "Redis", re.compile(r"^-NOAUTH|^\$\d+\r\n# Server", re.M)),
 ]
 

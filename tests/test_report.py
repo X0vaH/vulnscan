@@ -70,3 +70,11 @@ def test_json_round_trip(tmp_path):
     assert data["hosts"][0]["address"] == "192.0.2.10"
     assert data["findings"][0]["severity"] == "élevée"
     assert data["hosts"][0]["cves"]["22"][0]["id"] == "CVE-0000-0002"
+
+
+def test_banner_control_chars_hidden():
+    r = _result()
+    r.hosts[0].ports[0].service.banner = "abc\x00\x08def\ufffd"
+    html = render_html(r)
+    assert "\x00" not in html and "\x08" not in html and "\ufffd" not in html
+    assert "abc··def·" in html

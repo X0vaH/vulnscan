@@ -35,6 +35,7 @@ PRODUCTS: dict[str, tuple[str, str]] = {
     "exim smtpd": ("Exim", "exim"),
     "postfix smtpd": ("Postfix", "postfix"),
     "mysql": ("MySQL", "mysql"),
+    "mariadb": ("MariaDB", "mariadb"),
     "redis": ("Redis", "redis"),
 }
 

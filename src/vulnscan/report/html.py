@@ -22,6 +22,18 @@ def _or_unknown(value: object) -> object:
 
 
 _env.filters["ou_indispo"] = _or_unknown
+
+
+def _readable(text: str | None) -> str:
+    """Remplace les caractères de contrôle et illisibles d'une bannière par « · »."""
+    if not text:
+        return ""
+    return "".join(c if c.isprintable() or c in "\n\t" else "·" for c in text).replace(
+        "\ufffd", "·"
+    )
+
+
+_env.filters["lisible"] = _readable
 # Classe CSS de chaque gravité (sans accent).
 _env.filters["classe"] = {
     Severity.HIGH: "eleve",

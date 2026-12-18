@@ -85,7 +85,7 @@
           <td>{{ p.service.name|ou_indispo }}</td>
           <td>{{ p.service.product|ou_indispo }}</td>
           <td>{{ p.service.version|ou_indispo }}</td>
-          <td class="banniere">{{ (p.service.banner or "")[:200] }}</td>
+          <td class="banniere">{{ p.service.banner|lisible|truncate(200, true, "…", 0) }}</td>
         </tr>
       {% endfor %}
       </tbody>
