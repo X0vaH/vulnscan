@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" args="nmap -sT -sV -Pn -p 22,80,443 -oX - 192.0.2.10 192.0.2.20" version="7.95" xmloutputversion="1.05">
+  <host>
+    <status state="up" reason="user-set"/>
+    <address addr="192.0.2.10" addrtype="ipv4"/>
+    <ports>
+      <port protocol="tcp" portid="22">
+        <state state="open" reason="syn-ack"/>
+        <service name="ssh" product="OpenSSH" version="7.4" extrainfo="protocol 2.0" method="probed" conf="10"/>
+      </port>
+      <port protocol="tcp" portid="443">
+        <state state="closed" reason="conn-refused"/>
+        <service name="https" method="table" conf="3"/>
+      </port>
+    </ports>
+  </host>
+  <host>
+    <status state="up" reason="user-set"/>
+    <address addr="192.0.2.20" addrtype="ipv4"/>
+    <ports>
+      <port protocol="tcp" portid="80">
+        <state state="open" reason="syn-ack"/>
+        <service name="http" product="Apache httpd" version="2.4.29" extrainfo="(Ubuntu)" method="probed" conf="10"/>
+      </port>
+    </ports>
+  </host>
+  <host>
+    <status state="up" reason="user-set"/>
+    <address addr="192.0.2.30" addrtype="ipv4"/>
+    <ports>
+      <port protocol="tcp" portid="22">
+        <state state="filtered" reason="no-response"/>
+      </port>
+    </ports>
+  </host>
+</nmaprun>
