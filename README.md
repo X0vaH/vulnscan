@@ -28,9 +28,10 @@ Python 3.11 ou plus récent.
 git clone https://github.com/X0vaH/vulnscan.git
 cd vulnscan
 python -m venv .venv
-.venv\Scripts\Activate.ps1      # Linux et macOS : source .venv/bin/activate
-pip install .
+.venv\Scripts\python -m pip install .      # Linux et macOS : .venv/bin/python -m pip install .
 ```
+
+Sous Windows, si `python` ouvre le Microsoft Store, utilisez `py` à la place (`py -m venv .venv`).
 
 ### Installer Nmap (facultatif)
 
@@ -55,16 +56,77 @@ vulnscan lance Nmap en scan TCP connect (`-sT`), qui ne demande pas de droits ad
 
 ## Utilisation
 
+### 1. Ouvrir un terminal dans le dossier du projet
+
+À faire chaque fois. Les rapports sont créés dans le dossier où la commande est lancée.
+
 ```powershell
-vulnscan 192.168.1.0/24                     # ~100 ports courants sur tout le réseau local
-vulnscan 192.168.1.10 -p 1-1024             # une machine, ports 1 à 1024
-vulnscan 192.168.1.10 -p 22,80,443 --cve    # avec recherche des failles connues
-vulnscan 192.168.1.0/24 --moteur nmap       # avec Nmap
+cd chemin\vers\vulnscan
 ```
 
-Les rapports sont rangés dans le dossier `rapports/` (créé au besoin, là où la commande est lancée), avec la date
-et l'heure du scan dans le nom : `rapports/rapport-2026-12-18_14-51-30.html` et `.json`. Le chemin complet est
-affiché à la fin du scan. Avec `-o`, vous choisissez vous-même le nom et l'emplacement.
+### 2. Lancer vulnscan
+
+vulnscan est installé dans l'environnement virtuel `.venv`. Deux façons de le lancer :
+
+- **avec le chemin complet**, sans rien activer : `.venv\Scripts\vulnscan` sous Windows, `.venv/bin/vulnscan` sous
+  Linux et macOS. C'est ce qu'utilisent les exemples ci-dessous ;
+- **en activant l'environnement** une fois par terminal (`.venv\Scripts\Activate.ps1`, ou `source .venv/bin/activate`),
+  puis simplement `vulnscan`.
+
+Si PowerShell refuse d'activer l'environnement (« l'exécution de scripts est désactivée »), utilisez le chemin
+complet.
+
+### 3. Trouver l'adresse de votre réseau
+
+```powershell
+ipconfig        # Linux et macOS : ip addr   ou   ifconfig
+```
+
+Repérez la carte réseau utilisée (Wi-Fi ou Ethernet) :
+
+- **Adresse IPv4** : l'adresse de votre ordinateur, par exemple `192.168.1.42` ou `10.0.0.162` ;
+- **Passerelle par défaut** : votre routeur, souvent `192.168.1.1` ou `10.0.0.1` ;
+- **Masque** `255.255.255.0` : votre réseau est alors l'adresse avec `.0/24` à la fin (`192.168.1.0/24`,
+  `10.0.0.0/24`), soit les adresses `.1` à `.254`.
+
+### 4. Choisir quoi scanner
+
+Les exemples utilisent `192.168.1.x` : remplacez par l'adresse de votre réseau.
+
+| Ce que vous voulez savoir | Commande |
+|---|---|
+| Quels appareils sont sur le réseau et ce qu'ils exposent (téléphones, télé, imprimante, routeur…) | `.venv\Scripts\vulnscan 192.168.1.0/24` |
+| Ce que le routeur expose | `.venv\Scripts\vulnscan 192.168.1.1 -p 1-1024` |
+| Un appareil en détail, avec les failles connues | `.venv\Scripts\vulnscan 192.168.1.25 -p 1-65535 --cve` |
+| La même chose avec Nmap (meilleure détection des versions) | ajouter `--moteur nmap` |
+
+Commencez par scanner tout le réseau : environ une minute pour une centaine de ports sur 254 adresses. Vous verrez
+tous vos appareils, puis choisirez lequel examiner en détail.
+
+### 5. Ouvrir le rapport
+
+Les rapports sont rangés dans le dossier `rapports/`, avec la date et l'heure du scan dans le nom :
+`rapports/rapport-2026-12-18_14-51-30.html` et `.json`. Le chemin complet est affiché à la fin du scan. Pour ouvrir
+le dernier rapport sous Windows :
+
+```powershell
+ii (Get-ChildItem rapports\*.html | Sort-Object LastWriteTime | Select-Object -Last 1)
+```
+
+Avec `-o`, vous choisissez vous-même le nom et l'emplacement du rapport.
+
+### À éviter
+
+- **Scanner votre propre ordinateur depuis lui-même** (sa propre adresse IPv4) : le trafic ne passe pas par le
+  pare-feu de Windows, donc le rapport montre ce qui écoute, pas ce que les autres appareils peuvent atteindre.
+  Pour tester votre ordinateur, lancez le scan depuis un autre appareil du même réseau.
+- **Scanner votre IP publique** : c'est l'adresse de votre routeur, pas de votre ordinateur, et le résultat depuis
+  chez vous est souvent faux (le trafic sort et revient chez le routeur). vulnscan la refuse sans `--autorise`.
+  Pour savoir ce qu'Internet voit, utilisez un test externe (par exemple ShieldsUP sur grc.com) ou un téléphone en
+  données cellulaires, et vérifiez qu'aucune redirection de port n'est configurée dans le routeur.
+- **Scanner un réseau qui n'est pas le vôtre** (travail, école, café) sans autorisation.
+
+### Options
 
 | Option | Rôle |
 |---|---|
