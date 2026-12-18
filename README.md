@@ -7,7 +7,7 @@ et produit un rapport HTML lisible.
 > **Avertissement.** Scanner un réseau sans l'autorisation de son propriétaire peut être illégal (au Canada,
 > l'article 342.1 du Code criminel vise l'utilisation non autorisée d'un ordinateur). N'utilisez vulnscan que sur
 > vos propres réseaux ou dans un cadre autorisé (laboratoire, mandat de test d'intrusion). Par défaut, l'outil
-> refuse les adresses publiques.
+> n'accepte que les réseaux locaux (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fe80::/10, fc00::/7).
 
 ## Ce qu'il fait
 
@@ -76,6 +76,8 @@ cible ──► targets (garde-fous) ──► moteur python | nmap ──► mo
 - Les bannières viennent du réseau, donc elles ne sont pas fiables : le rapport les échappe (Jinja2) et masque les
   caractères de contrôle.
 - Une version qu'on n'a pas pu identifier est affichée « indisponible », jamais devinée.
+- Avec `--cve`, vulnscan demande à NVD toutes les CVE du produit (vendeur et produit CPE, par exemple
+  `openbsd:openssh`), puis garde celles dont une configuration couvre la version détectée. Résultats en cache 24 h.
 
 ## Limites
 
@@ -83,6 +85,9 @@ cible ──► targets (garde-fous) ──► moteur python | nmap ──► mo
   il n'attaque pas.
 - La détection de version du moteur Python est plus simple que celle de Nmap.
 - Les descriptions des CVE sont en anglais (texte d'origine de NVD).
+- Les CVE sont cherchées seulement pour les produits connus de la table `PRODUCTS` (`cve.py`) et une version
+  comparable ; sinon le rapport l'indique. Une distribution Linux peut avoir corrigé une faille sans changer le
+  numéro de version (correctifs rétroportés) : une CVE listée est une piste à vérifier, pas une preuve.
 
 ## Développement
 

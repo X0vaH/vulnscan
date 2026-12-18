@@ -18,7 +18,7 @@ WELL_KNOWN: dict[int, str] = {
 
 # (service, produit, expression) : le groupe « v » est la version, s'il est là.
 _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
-    ("ssh", "OpenSSH", re.compile(r"^SSH-[\d.]+-OpenSSH_(?P<v>[\w.]+)")),
+    ("ssh", "OpenSSH", re.compile(r"^SSH-[\d.]+-OpenSSH_(?:for_Windows_)?(?P<v>\d[\w.]*)")),
     ("ssh", "Dropbear sshd", re.compile(r"^SSH-[\d.]+-dropbear_(?P<v>[\w.]+)")),
     ("http", "Apache httpd", re.compile(r"^Server: Apache(?:/(?P<v>[\d.]+))?", re.M | re.I)),
     ("http", "nginx", re.compile(r"^Server: nginx(?:/(?P<v>[\d.]+))?", re.M | re.I)),

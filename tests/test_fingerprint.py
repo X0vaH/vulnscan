@@ -47,3 +47,8 @@ def test_real_mysql():
     banner = "J\x00\x00\x00\n8.0.36\x00\x08\x00\x00\x00caching_sha2_password\x00"
     s = identify(3306, banner)
     assert (s.name, s.product, s.version) == ("mysql", "MySQL", "8.0.36")
+
+
+def test_openssh_for_windows():
+    s = identify(22, "SSH-2.0-OpenSSH_for_Windows_8.1")
+    assert (s.product, s.version) == ("OpenSSH", "8.1")

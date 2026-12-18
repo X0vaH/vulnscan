@@ -23,7 +23,10 @@ def nmap_available() -> bool:
 
 def parse_nmap_xml(xml: str) -> list[Host]:
     """Lit la sortie « -oX » de nmap ; ne garde que les ports ouverts."""
-    root = ET.fromstring(xml)  # noqa: S314 — sortie de nmap, pas du réseau
+    try:
+        root = ET.fromstring(xml)  # noqa: S314 — sortie de nmap, pas du réseau
+    except ET.ParseError as exc:
+        raise NmapFailed(f"Sortie de Nmap illisible ou incomplète : {exc}") from exc
     hosts: list[Host] = []
     for node in root.iter("host"):
         # Pas de « or » : un élément sans enfant est faux en booléen.
@@ -68,7 +71,13 @@ def scan_nmap(hosts: list[str], ports: list[int], timeout: float) -> list[Host]:
         "-oX", "-", "-iL", "-",
     ]  # fmt: skip
     done = subprocess.run(  # noqa: S603 — liste d'arguments fixe, sans shell
-        cmd, input="\n".join(hosts), capture_output=True, text=True, check=False
+        cmd,
+        input="\n".join(hosts),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
     )
     if done.returncode != 0:
         raise NmapFailed(f"Nmap a échoué : {done.stderr.strip() or done.returncode}")

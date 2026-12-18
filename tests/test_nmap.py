@@ -46,3 +46,28 @@ def test_command_has_no_shell(monkeypatch):
     assert isinstance(seen["cmd"], list)
     assert not seen["kwargs"].get("shell")
     assert "22,80" in seen["cmd"]
+
+
+def test_truncated_xml_is_nmap_failed():
+    from vulnscan.engines.nmap import NmapFailed
+
+    with pytest.raises(NmapFailed):
+        parse_nmap_xml("<nmaprun><host>")
+
+
+def test_output_decoded_as_utf8(monkeypatch):
+    seen = {}
+
+    class Done:
+        returncode = 0
+        stdout = SAMPLE
+        stderr = ""
+
+    def fake_run(cmd, **kwargs):
+        seen.update(kwargs)
+        return Done()
+
+    monkeypatch.setattr(nmap, "nmap_available", lambda: True)
+    monkeypatch.setattr(nmap.subprocess, "run", fake_run)
+    scan_nmap(["192.0.2.10"], [22], timeout=1.0)
+    assert seen.get("encoding") == "utf-8" and seen.get("errors") == "replace"

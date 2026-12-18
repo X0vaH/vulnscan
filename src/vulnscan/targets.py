@@ -23,8 +23,32 @@ class TargetError(ValueError):
     """Cible ou liste de ports invalide ou interdite."""
 
 
-def _is_private(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    return ip.is_private or ip.is_loopback or ip.is_link_local
+# Liste blanche explicite : ipaddress.is_private accepte aussi des plages réservées ou
+# relayées vers Internet (Teredo, NAT64, 198.18/15…), trop larges pour un garde-fou.
+PRIVATE_NETWORKS = tuple(
+    ipaddress.ip_network(n)
+    for n in (
+        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
+        "::1/128", "fe80::/10", "fc00::/7",
+    )
+)  # fmt: skip
+
+
+def _is_private(net: ipaddress.IPv4Network | ipaddress.IPv6Network) -> bool:
+    """Vrai si toute la plage est dans un réseau local de la liste blanche."""
+    return any(
+        net.version == allowed.version and net.subnet_of(allowed)  # type: ignore[arg-type]
+        for allowed in PRIVATE_NETWORKS
+    )
+
+
+def _unmap(net: ipaddress.IPv4Network | ipaddress.IPv6Network):
+    """« ::ffff:192.168.1.5 » → 192.168.1.5 : une IPv4 déguisée est jugée comme IPv4."""
+    if isinstance(net, ipaddress.IPv6Network) and net.prefixlen == 128:
+        mapped = net.network_address.ipv4_mapped
+        if mapped is not None:
+            return ipaddress.ip_network(mapped)
+    return net
 
 
 def _network(spec: str) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
@@ -47,14 +71,13 @@ def parse_targets(spec: str, authorized: bool) -> list[str]:
     spec = spec.strip()
     if not spec:
         raise TargetError("Aucune cible donnée.")
-    net = _network(spec)
+    net = _unmap(_network(spec))
     if net.num_addresses > MAX_ADDRESSES:
         raise TargetError(
             f"Plage trop grande ({net.num_addresses} adresses) : "
             f"la limite est /16 ({MAX_ADDRESSES})."
         )
-    private = _is_private(net.network_address) and _is_private(net.broadcast_address)
-    if not authorized and not private:
+    if not authorized and not _is_private(net):
         raise TargetError(
             f"{spec} n'est pas un réseau privé. Ne scannez que des réseaux que vous avez le droit "
             "de scanner ; ajoutez --autorise si c'est le cas."

@@ -77,6 +77,9 @@ def test_cve_flag_uses_client(ssh_server, tmp_path, monkeypatch):
         def __init__(self, api_key, cache_dir):
             calls.append(api_key)
 
+        def pairs_for(self, product):
+            return [("openbsd", "openssh")]
+
         def lookup(self, service):
             return []
 
@@ -84,3 +87,54 @@ def test_cve_flag_uses_client(ssh_server, tmp_path, monkeypatch):
     monkeypatch.setenv("NVD_API_KEY", "test-key")
     code = cli.main(["127.0.0.1", "-p", str(ssh_server), "-o", str(tmp_path / "r"), "--cve"])
     assert code == 0 and calls == ["test-key"]
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "0", "-1", "1000"])
+def test_bad_delay(value, capsys):
+    assert cli.main(["127.0.0.1", "-p", "22", "--delai", value]) == 2
+    assert "--delai" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [[], ["127.0.0.1", "--moteur", "x"], ["127.0.0.1", "--delai", "abc"], ["127.0.0.1", "--zzz"]],
+)
+def test_argparse_errors_in_french(argv, capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    for english in ("required", "invalid choice", "invalid float", "unrecognized", "usage:"):
+        assert english not in err
+
+
+def test_version_help_in_french(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["--aide"])
+    out = capsys.readouterr().out
+    assert "show program" not in out and "positional" not in out
+
+
+def test_unwritable_report(ssh_server, tmp_path, capsys):
+    (tmp_path / "d.html").mkdir()
+    code = cli.main(["127.0.0.1", "-p", str(ssh_server), "-o", str(tmp_path / "d")])
+    assert code == 2
+    assert "rapport" in capsys.readouterr().err.lower()
+
+
+def test_cve_crash_keeps_reports(ssh_server, tmp_path, monkeypatch):
+    class Boom:
+        def __init__(self, api_key, cache_dir):
+            pass
+
+        def pairs_for(self, product):
+            return [("openbsd", "openssh")]
+
+        def lookup(self, service):
+            raise KeyError("id")
+
+    monkeypatch.setattr(cli, "NvdClient", Boom)
+    code = cli.main(["127.0.0.1", "-p", str(ssh_server), "-o", str(tmp_path / "r"), "--cve"])
+    assert code == 0
+    data = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+    assert data["hosts"] and data["warnings"]

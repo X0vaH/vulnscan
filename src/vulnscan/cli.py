@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import math
 import os
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -18,13 +20,30 @@ from vulnscan.report import write_reports
 from vulnscan.rules import evaluate
 from vulnscan.targets import TargetError, parse_ports, parse_targets
 
+# Messages d'erreur d'argparse (en anglais dans Python) et leur traduction.
+_ARGPARSE_FR = (
+    (r"the following arguments are required: (.+)", r"argument obligatoire manquant : \1"),
+    (r"argument (\S+): invalid choice: (\S+) \(choose from (.+)\)",
+     r"option \1 : choix invalide \2 (choix possibles : \3)"),
+    (r"argument (\S+): invalid \w+ value: (.+)", r"option \1 : valeur invalide \2"),
+    (r"argument (\S+): expected one argument", r"l'option \1 attend une valeur"),
+    (r"unrecognized arguments: (.+)", r"arguments non reconnus : \1"),
+)  # fmt: skip
+
+
+def _translate(message: str) -> str:
+    for pattern, french in _ARGPARSE_FR:
+        if re.fullmatch(pattern, message):
+            return re.sub(pattern, french, message)
+    return "arguments invalides (voir vulnscan --aide)"
+
 
 class _Parser(argparse.ArgumentParser):
     """argparse avec les messages d'erreur en français."""
 
     def error(self, message: str) -> None:  # type: ignore[override]
         self.print_usage(sys.stderr)
-        self.exit(2, f"vulnscan : erreur : {message}\n")
+        self.exit(2, f"vulnscan : erreur : {_translate(message)}\n")
 
 
 class _Formatter(argparse.HelpFormatter):
@@ -69,7 +88,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--autorise", action="store_true", help="je suis autorisé à scanner une cible publique"
     )
     p.add_argument("-h", "--aide", action="help", help="afficher cette aide et quitter")
-    p.add_argument("--version", action="version", version=f"vulnscan {__version__}")
+    p.add_argument(
+        "--version",
+        action="version",
+        version=f"vulnscan {__version__}",
+        help="afficher la version et quitter",
+    )
     return p
 
 
@@ -84,8 +108,11 @@ def _say(message: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
-    if args.delai <= 0 or args.simultanes < 1:
-        _say("vulnscan : --delai doit être positif et --simultanes au moins 1.")
+    if not (math.isfinite(args.delai) and 0 < args.delai <= 60):
+        _say("vulnscan : --delai doit être un nombre entre 0 et 60 secondes.")
+        return 2
+    if not 1 <= args.simultanes <= 5000:
+        _say("vulnscan : --simultanes doit être entre 1 et 5000.")
         return 2
     try:
         hosts = parse_targets(args.cible, authorized=args.autorise)
@@ -113,10 +140,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.cve:
         _say("Recherche des failles connues dans NVD…")
         client = NvdClient(api_key=os.environ.get("NVD_API_KEY"), cache_dir=_cache_dir())
-        result.warnings.extend(enrich(found, client))
+        try:
+            result.warnings.extend(enrich(found, client))
+        except KeyboardInterrupt:
+            result.warnings.append("Recherche de CVE interrompue par l'utilisateur.")
+        except Exception as exc:  # noqa: BLE001 — l'enrichissement ne doit jamais perdre le scan
+            result.warnings.append(
+                f"Recherche de CVE interrompue par une erreur inattendue : {exc!r}"
+            )
     result.finished = datetime.now()
 
-    html_path, json_path = write_reports(result, Path(args.sortie))
+    try:
+        html_path, json_path = write_reports(result, Path(args.sortie))
+    except OSError as exc:
+        _say(f"vulnscan : impossible d'écrire le rapport ({args.sortie}) : {exc.strerror or exc}")
+        return 2
     for w in result.warnings:
         _say(f"Avertissement : {w}")
     _say(

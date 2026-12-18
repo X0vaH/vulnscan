@@ -24,10 +24,14 @@ vulnscan 127.0.0.1 -p 1-1024 -o rapport  # essai local
 - Deux moteurs (`engines/native.py` en asyncio, `engines/nmap.py` qui lit le XML de `nmap -sV -oX -`) remplissent
   **le même modèle** (`models.py`). Tout ce qui suit (`fingerprint`, `rules`, `cve`, `report/`) ne dépend que du modèle,
   jamais du moteur : un changement de moteur ne doit rien toucher en aval.
-- `targets.py` porte les garde-fous : plages privées seulement, sauf `--autorise` ; /16 au plus. Ne jamais les
-  affaiblir ni les contourner.
-- `cve.py` est le seul code qui sort sur internet, et seulement avec `--cve`. Clé facultative `NVD_API_KEY` lue dans
-  l'environnement ; respecter la limite de débit de NVD.
+- `targets.py` porte les garde-fous : liste blanche explicite de réseaux locaux (`PRIVATE_NETWORKS`, pas
+  `ipaddress.is_private`, trop large), IPv4 déguisée en IPv6 convertie, sauf `--autorise` ; /16 au plus. Ne jamais
+  les affaiblir ni les contourner.
+- `cve.py` est le seul code qui sort sur internet, et seulement avec `--cve`. Requête par produit
+  (`virtualMatchString=cpe:2.3:a:<vendeur>:<produit>`, paginée, cache 24 h), filtrage local par `_affects`
+  (vendeur et produit vérifiés ; en CPE, `*` = toute valeur, `-` = aucune). Un produit absent de `PRODUCTS` ou une
+  version non comparable : aucune CVE affirmée, un avertissement. Clé facultative `NVD_API_KEY` ; respecter le débit.
+- `cli.py` : une erreur pendant `--cve` ne doit jamais empêcher l'écriture du rapport.
 - `report/` : gabarit Jinja2 avec échappement automatique ; tout texte venu du réseau (bannières, en-têtes) est non
   fiable. Le HTML est autonome (CSS intégré, aucun appel externe).
 
