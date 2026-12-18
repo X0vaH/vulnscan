@@ -121,7 +121,7 @@ def _score(metrics) -> float | None:
         for entry in _list(metrics.get(key)):
             data = entry.get("cvssData", {}) if isinstance(entry, dict) else {}
             score = data.get("baseScore") if isinstance(data, dict) else None
-            if isinstance(score, int | float):
+            if isinstance(score, (int, float)):
                 return float(score)
     return None
 

@@ -22,7 +22,7 @@ et produit un rapport HTML lisible.
 
 ## Installation
 
-Python 3.11 ou plus récent.
+Python 3.9 ou plus récent.
 
 ```powershell
 git clone https://github.com/X0vaH/vulnscan.git

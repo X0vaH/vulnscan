@@ -16,7 +16,7 @@ MAX_BANNER = 1024
 async def _probe(address: str, port: int, timeout: float) -> Port | None:
     try:
         reader, writer = await asyncio.wait_for(asyncio.open_connection(address, port), timeout)
-    except (OSError, TimeoutError):
+    except (OSError, asyncio.TimeoutError):
         return None  # fermé, filtré ou injoignable
     banner: str | None = None
     try:
@@ -25,11 +25,11 @@ async def _probe(address: str, port: int, timeout: float) -> Port | None:
             await writer.drain()
         data = await asyncio.wait_for(reader.read(MAX_BANNER), timeout)
         banner = data.decode("utf-8", errors="replace").strip() or None
-    except (OSError, TimeoutError):
+    except (OSError, asyncio.TimeoutError):
         pass  # port ouvert mais muet : pas de bannière
     finally:
         writer.close()
-        with contextlib.suppress(OSError, TimeoutError):
+        with contextlib.suppress(OSError, asyncio.TimeoutError):
             await asyncio.wait_for(writer.wait_closed(), timeout)
     return Port(number=port, service=identify(port, banner))
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import http.client
 import io
 import json
@@ -130,7 +132,7 @@ def test_corrupt_cache_is_refetched(tmp_path):
 @pytest.mark.parametrize(
     "error",
     [
-        urllib.error.HTTPError("u", 403, "err", {}, None),
+        urllib.error.HTTPError("u", 403, "err", {}, io.BytesIO()),
         urllib.error.URLError("timeout"),
         http.client.IncompleteRead(b""),
     ],
