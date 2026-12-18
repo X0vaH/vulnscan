@@ -1,0 +1,47 @@
+{
+  "_note": "Réponse NVD 2.0 FICTIVE pour les tests : identifiants CVE-0000-*, aucune vraie faille.",
+  "resultsPerPage": 4,
+  "startIndex": 0,
+  "totalResults": 4,
+  "format": "NVD_CVE",
+  "version": "2.0",
+  "vulnerabilities": [
+    {
+      "cve": {
+        "id": "CVE-0000-0001",
+        "descriptions": [{"lang": "en", "value": "Test entry affecting ExampleSSH through 7.4."}],
+        "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 5.3}}]},
+        "configurations": [{"nodes": [{"cpeMatch": [
+          {"vulnerable": true, "criteria": "cpe:2.3:a:example:examplessh:*:*:*:*:*:*:*:*", "versionEndIncluding": "7.4"}
+        ]}]}]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-0000-0002",
+        "descriptions": [{"lang": "en", "value": "Test entry for ExampleSSH 7.4 exactly."}],
+        "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 9.8}}]},
+        "configurations": [{"nodes": [{"cpeMatch": [
+          {"vulnerable": true, "criteria": "cpe:2.3:a:example:examplessh:7.4:*:*:*:*:*:*:*"}
+        ]}]}]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-0000-0003",
+        "descriptions": [{"lang": "en", "value": "Test entry fixed before 7.0, so 7.4 is not affected."}],
+        "metrics": {"cvssMetricV2": [{"cvssData": {"baseScore": 7.5}}]},
+        "configurations": [{"nodes": [{"cpeMatch": [
+          {"vulnerable": true, "criteria": "cpe:2.3:a:example:examplessh:*:*:*:*:*:*:*:*", "versionEndExcluding": "7.0"}
+        ]}]}]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-0000-0004",
+        "descriptions": [{"lang": "en", "value": "Test entry without score or configuration that mentions version 7.4."}],
+        "metrics": {}
+      }
+    }
+  ]
+}
