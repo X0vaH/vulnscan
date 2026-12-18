@@ -75,8 +75,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o",
         "--sortie",
-        default="rapport",
-        help="nom des rapports sans extension (défaut : rapport)",
+        default=None,
+        help="nom des rapports sans extension (défaut : rapports/rapport-<date>_<heure>)",
     )
     p.add_argument(
         "--delai", type=float, default=1.0, help="délai par connexion en secondes (défaut : 1)"
@@ -100,6 +100,20 @@ def _build_parser() -> argparse.ArgumentParser:
 def _cache_dir() -> Path:
     root = os.environ.get("LOCALAPPDATA") or Path.home() / ".cache"
     return Path(root) / "vulnscan" / "nvd"
+
+
+REPORT_DIR = Path("rapports")
+
+
+def _default_base(when: datetime) -> Path:
+    """rapports/rapport-2026-12-18_14-51-30, avec -2, -3… si le nom est déjà pris."""
+    stem = f"rapport-{when:%Y-%m-%d_%H-%M-%S}"
+    base, n = REPORT_DIR / stem, 2
+    while (
+        base.with_name(base.name + ".html").exists() or base.with_name(base.name + ".json").exists()
+    ):
+        base, n = REPORT_DIR / f"{stem}-{n}", n + 1
+    return base
 
 
 def _say(message: str) -> None:
@@ -150,15 +164,16 @@ def main(argv: list[str] | None = None) -> int:
             )
     result.finished = datetime.now()
 
+    base = Path(args.sortie) if args.sortie else _default_base(started)
     try:
-        html_path, json_path = write_reports(result, Path(args.sortie))
+        html_path, json_path = write_reports(result, base)
     except OSError as exc:
-        _say(f"vulnscan : impossible d'écrire le rapport ({args.sortie}) : {exc.strerror or exc}")
+        _say(f"vulnscan : impossible d'écrire le rapport ({base}) : {exc.strerror or exc}")
         return 2
     for w in result.warnings:
         _say(f"Avertissement : {w}")
     _say(
         f"{len(found)} machine(s), {sum(len(h.ports) for h in found)} port(s) ouvert(s), "
-        f"{len(result.findings)} alerte(s). Rapport : {html_path} (et {json_path.name})"
+        f"{len(result.findings)} alerte(s).\nRapport : {html_path.resolve()} (et {json_path.name})"
     )
     return 0

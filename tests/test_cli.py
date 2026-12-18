@@ -138,3 +138,23 @@ def test_cve_crash_keeps_reports(ssh_server, tmp_path, monkeypatch):
     assert code == 0
     data = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert data["hosts"] and data["warnings"]
+
+
+def test_default_report_goes_to_dated_folder(ssh_server, tmp_path, monkeypatch, capsys):
+    import re
+
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["127.0.0.1", "-p", str(ssh_server)]) == 0
+    files = sorted(p.name for p in (tmp_path / "rapports").iterdir())
+    assert len(files) == 2
+    assert re.fullmatch(r"rapport-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.html", files[0])
+    assert files[1] == files[0].replace(".html", ".json")
+    # Le chemin complet est affiché pour retrouver le rapport facilement.
+    assert str(tmp_path / "rapports" / files[0]) in capsys.readouterr().err
+
+
+def test_two_scans_same_second_do_not_overwrite(ssh_server, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["127.0.0.1", "-p", str(ssh_server)]) == 0
+    assert cli.main(["127.0.0.1", "-p", str(ssh_server)]) == 0
+    assert len(list((tmp_path / "rapports").glob("*.html"))) == 2

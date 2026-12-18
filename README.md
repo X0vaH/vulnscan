@@ -62,7 +62,9 @@ vulnscan 192.168.1.10 -p 22,80,443 --cve    # avec recherche des failles connues
 vulnscan 192.168.1.0/24 --moteur nmap       # avec Nmap
 ```
 
-Le rapport est écrit dans `rapport.html` et `rapport.json` (changer avec `-o`).
+Les rapports sont rangés dans le dossier `rapports/` (créé au besoin, là où la commande est lancée), avec la date
+et l'heure du scan dans le nom : `rapports/rapport-2026-12-18_14-51-30.html` et `.json`. Le chemin complet est
+affiché à la fin du scan. Avec `-o`, vous choisissez vous-même le nom et l'emplacement.
 
 | Option | Rôle |
 |---|---|
@@ -70,7 +72,7 @@ Le rapport est écrit dans `rapport.html` et `rapport.json` (changer avec `-o`).
 | `-p`, `--ports` | ports à tester : `22,80,1-1024` (défaut : une centaine de ports courants) |
 | `--moteur python\|nmap` | moteur de scan (défaut : `python`) |
 | `--cve` | chercher les failles connues dans NVD (connexion internet) |
-| `-o`, `--sortie` | nom des rapports, sans extension (défaut : `rapport`) |
+| `-o`, `--sortie` | nom des rapports, sans extension (défaut : `rapports/rapport-<date>_<heure>`) |
 | `--delai` | délai d'attente par connexion, en secondes (défaut : 1) |
 | `--simultanes` | nombre de connexions simultanées (défaut : 200) |
 | `--autorise` | confirme que vous avez le droit de scanner une cible publique |

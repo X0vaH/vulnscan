@@ -16,7 +16,7 @@ pip install -e ".[dev]"
 ruff check .; ruff format --check .
 pytest                                   # tous les tests
 pytest tests/test_targets.py::test_name  # un seul test
-vulnscan 127.0.0.1 -p 1-1024 -o rapport  # essai local
+vulnscan 127.0.0.1 -p 1-1024            # essai local → rapports/rapport-<date>_<heure>.html
 ```
 
 ## Architecture
