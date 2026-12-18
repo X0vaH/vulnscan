@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapport vulnscan : {{ r.target }}</title>
+<style>
+  :root {
+    --fond: #f6f7f9; --carte: #fff; --texte: #1d2330; --doux: #5d6675; --ligne: #e2e5ea;
+    --eleve: #c62828; --moyen: #e08a00; --faible: #2f6fb3; --ok: #2e7d32;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fond: #12151b; --carte: #1b2029; --texte: #e6e8ec; --doux: #9aa3b2; --ligne: #2b313c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); line-height: 1.5; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 40px 0 12px; }
+  h3 { font-size: 1rem; margin: 0; font-family: ui-monospace, Consolas, monospace; }
+  .meta { color: var(--doux); margin: 0 0 24px; }
+  .cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 14px 16px; }
+  .carte b { display: block; font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+  .carte span { color: var(--doux); font-size: .9rem; }
+  .eleve b { color: var(--eleve); } .moyenne b { color: var(--moyen); } .faible b { color: var(--faible); }
+  .hote { background: var(--carte); border: 1px solid var(--ligne); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .hote header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .hote header span { color: var(--doux); font-size: .9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--ligne); vertical-align: top; }
+  th { color: var(--doux); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+  td.num { font-family: ui-monospace, Consolas, monospace; width: 70px; }
+  .banniere { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: var(--doux);
+              max-width: 360px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .alerte { border-left: 4px solid var(--ligne); padding: 8px 12px; margin: 10px 0; background: var(--fond); border-radius: 0 6px 6px 0; }
+  .alerte.eleve { border-color: var(--eleve); } .alerte.moyenne { border-color: var(--moyen); } .alerte.faible { border-color: var(--faible); }
+  .alerte p { margin: 2px 0; }
+  .badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 99px; color: #fff; margin-right: 6px; }
+  .badge.eleve { background: var(--eleve); } .badge.moyenne { background: var(--moyen); } .badge.faible { background: var(--faible); }
+  .conseil { color: var(--doux); }
+  .avert { background: #fff4e0; color: #6b4500; border-radius: 8px; padding: 10px 14px; margin: 16px 0; }
+  .vide { color: var(--ok); }
+  a { color: var(--faible); }
+  footer { margin-top: 48px; color: var(--doux); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rapport de scan : {{ r.target }}</h1>
+  <p class="meta">
+    {{ r.started.strftime("%Y-%m-%d %H:%M:%S") }} · durée {{ duration }} s · moteur {{ r.engine }}
+  </p>
+
+  {% for w in r.warnings %}
+  <div class="avert">{{ w }}</div>
+  {% endfor %}
+
+  <section class="cartes" aria-label="Résumé">
+    <div class="carte"><b>{{ r.hosts|length }}</b><span>machines avec ports ouverts</span></div>
+    <div class="carte"><b>{{ open_ports }}</b><span>ports ouverts</span></div>
+    <div class="carte eleve"><b>{{ counts[Severity.HIGH] }}</b><span>alertes élevées</span></div>
+    <div class="carte moyenne"><b>{{ counts[Severity.MEDIUM] }}</b><span>alertes moyennes</span></div>
+    <div class="carte faible"><b>{{ counts[Severity.LOW] }}</b><span>alertes faibles</span></div>
+    <div class="carte"><b>{{ cve_total }}</b><span>failles connues (CVE)</span></div>
+  </section>
+
+  <h2>Machines</h2>
+  {% if not r.hosts %}
+  <p class="vide">Aucun port ouvert trouvé.</p>
+  {% endif %}
+  {% for h in r.hosts %}
+  <article class="hote">
+    <header>
+      <h3>{{ h.address }}</h3>
+      <span>{{ h.ports|length }} port{{ "s" if h.ports|length > 1 }} ouvert{{ "s" if h.ports|length > 1 }}</span>
+    </header>
+    <table>
+      <thead><tr><th>Port</th><th>Service</th><th>Produit</th><th>Version</th><th>Bannière</th></tr></thead>
+      <tbody>
+      {% for p in h.ports %}
+        <tr>
+          <td class="num">{{ p.number }}/{{ p.protocol }}</td>
+          <td>{{ p.service.name|ou_indispo }}</td>
+          <td>{{ p.service.product|ou_indispo }}</td>
+          <td>{{ p.service.version|ou_indispo }}</td>
+          <td class="banniere">{{ (p.service.banner or "")[:200] }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+
+    {% for f in findings_by_host.get(h.address, []) %}
+    <div class="alerte {{ f.severity|classe }}">
+      <p><span class="badge {{ f.severity|classe }}">{{ f.severity.value }}</span>
+        <strong>{{ f.title }}</strong>{% if f.port %} (port {{ f.port }}){% endif %}</p>
+      <p>{{ f.detail }}</p>
+      <p class="conseil">Conseil : {{ f.recommendation }}</p>
+    </div>
+    {% endfor %}
+
+    {% if h.cves %}
+    <table>
+      <thead><tr><th>Port</th><th>CVE</th><th>Score</th><th>Description (source NVD)</th></tr></thead>
+      <tbody>
+      {% for port, cves in h.cves|dictsort %}
+        {% for c in cves %}
+        <tr>
+          <td class="num">{{ port }}</td>
+          <td><a href="{{ c.url }}" rel="noopener noreferrer">{{ c.id }}</a></td>
+          <td>{{ c.score|ou_indispo }}</td>
+          <td>{{ c.summary|ou_indispo }}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </article>
+  {% endfor %}
+
+  <footer>
+    Généré par vulnscan. À utiliser seulement sur des réseaux que vous avez le droit d'analyser.
+    Les failles connues viennent de la base publique NVD ; une version « indisponible » n'a pas pu être identifiée.
+  </footer>
+</main>
+</body>
+</html>
