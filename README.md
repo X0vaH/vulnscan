@@ -32,6 +32,27 @@ python -m venv .venv
 pip install .
 ```
 
+### Installer Nmap (facultatif)
+
+Nmap n'est nécessaire que pour `--moteur nmap` ; le moteur Python par défaut fonctionne sans lui.
+
+| Système | Installation |
+|---|---|
+| Windows | Télécharger l'installateur `nmap-<version>-setup.exe` sur [nmap.org/download](https://nmap.org/download) et le lancer (il ajoute Nmap au `PATH`). Autre choix : `winget install Insecure.Nmap`, mais winget fournit une version plus ancienne. |
+| macOS | `brew install nmap` ([Homebrew](https://brew.sh)) ou l'installateur `.dmg` de [nmap.org/download](https://nmap.org/download) |
+| Debian, Ubuntu | `sudo apt install nmap` |
+| Fedora | `sudo dnf install nmap` |
+| Arch | `sudo pacman -S nmap` |
+
+Rouvrez ensuite le terminal, puis vérifiez :
+
+```powershell
+nmap --version
+```
+
+Si la commande est introuvable, Nmap n'est pas dans le `PATH` : vulnscan affichera « Nmap est introuvable ».
+vulnscan lance Nmap en scan TCP connect (`-sT`), qui ne demande pas de droits administrateur.
+
 ## Utilisation
 
 ```powershell
