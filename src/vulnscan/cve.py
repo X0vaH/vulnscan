@@ -50,6 +50,10 @@ _VERSION_RE = re.compile(
     rf"^(?P<v>\d+(?:\.\d+)*(?:[a-z]\d*)?)(?:[-+~]\S*)?(?:\s+{_DISTRO}\b.*)?$", re.I
 )
 _KEY_RE = re.compile(r"^(\d+(?:\.\d+)*)([a-z]?)(\d*)$")
+# MariaDB s'annonce « 5.5.5-10.6.12-MariaDB » : le « 5.5.5- » de compatibilité n'est pas la version.
+_MARIADB_PREFIX = re.compile(r"^5\.5\.5-(?=\d+\.\d+)")
+# Préversion (« -rc1 », « ~beta2 ») : pas la version finale, donc non comparable.
+_PRERELEASE = re.compile(r"^[-+~.]?(?:rc|alpha|beta|pre|dev)", re.I)
 
 
 class NvdError(RuntimeError):
@@ -60,8 +64,11 @@ def normalize_version(raw: str | None) -> str | None:
     """« 8.9p1 Ubuntu 3ubuntu0.10 » → « 8.9p1 » ; None si la version n'est pas comparable."""
     if not raw:
         return None
-    match = _VERSION_RE.match(raw.strip())
-    return match.group("v").lower() if match else None
+    text = _MARIADB_PREFIX.sub("", raw.strip())
+    match = _VERSION_RE.match(text)
+    if not match or _PRERELEASE.match(text[match.end("v") :]):
+        return None
+    return match.group("v").lower()
 
 
 def _key(version: str) -> tuple[int, ...] | None:
@@ -90,9 +97,12 @@ def _affects(match: dict, pairs: list[tuple[str, str]], version: str) -> bool:
     if exact == "-":
         return False
     if exact not in ("*", ""):
-        if update in ("*", ""):  # toutes les mises à jour de cette version
-            target = _key(exact)
-            return target is not None and target[:6] == v[:6]
+        target = _key(exact)
+        if update in ("*", "") and target is not None and target[6:] == (0, 0):
+            # « 7.4:* » = toutes les mises à jour de 7.4 (« 7.4p1 » compris).
+            return target[:6] == v[:6]
+        if update in ("*", ""):  # la version porte déjà sa lettre (« 1.3.5e ») : égalité stricte
+            return target == v
         return _key(exact if update == "-" else exact + update) == v
     checks = {
         "versionStartIncluding": lambda b: v >= b,

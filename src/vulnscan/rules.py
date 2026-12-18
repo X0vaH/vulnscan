@@ -69,10 +69,15 @@ RULES: tuple[Rule, ...] = (
 
 HTTP_NAMES = frozenset({"http", "http-proxy", "http-alt"})
 HTTPS_NAMES = frozenset({"https", "ssl/http"})
+HTTP_PORTS = frozenset({80})
+HTTPS_PORTS = frozenset({443, 8443})
 
 
-def _matches(rule: Rule, port: Port) -> bool:
-    return port.number in rule.ports or (port.service.name or "") in rule.names
+def _is(port: Port, names: frozenset[str], numbers: frozenset[int]) -> bool:
+    """Le service identifié prime ; le numéro de port ne sert que si le service est inconnu."""
+    if port.service.name:
+        return port.service.name in names
+    return port.number in numbers
 
 
 def evaluate(hosts: list[Host]) -> list[Finding]:
@@ -81,16 +86,14 @@ def evaluate(hosts: list[Host]) -> list[Finding]:
     for host in hosts:
         for port in host.ports:
             for rule in RULES:
-                if _matches(rule, port):
+                if _is(port, rule.names, rule.ports):
                     findings.append(
                         Finding(host.address, port.number, rule.severity, rule.title,
                                 rule.detail, rule.recommendation)
                     )  # fmt: skip
                     break
-        names = {p.service.name for p in host.ports}
-        numbers = {p.number for p in host.ports}
-        has_http = bool(names & HTTP_NAMES) or 80 in numbers
-        has_https = bool(names & HTTPS_NAMES) or bool(numbers & {443, 8443})
+        has_http = any(_is(p, HTTP_NAMES, HTTP_PORTS) for p in host.ports)
+        has_https = any(_is(p, HTTPS_NAMES, HTTPS_PORTS) for p in host.ports)
         if has_http and not has_https:
             findings.append(
                 Finding(

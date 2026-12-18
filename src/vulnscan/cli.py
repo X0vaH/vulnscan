@@ -13,7 +13,7 @@ from pathlib import Path
 
 from vulnscan import __version__
 from vulnscan.cve import NvdClient, enrich
-from vulnscan.engines.native import scan_native
+from vulnscan.engines.native import TooManyOpenFiles, scan_native
 from vulnscan.engines.nmap import NmapFailed, NmapNotFound, scan_nmap
 from vulnscan.models import ScanResult
 from vulnscan.report import write_reports
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             found = scan_nmap(hosts, ports, timeout=args.delai)
         else:
             found = asyncio.run(scan_native(hosts, ports, args.delai, args.simultanes))
-    except (NmapNotFound, NmapFailed) as exc:
+    except (NmapNotFound, NmapFailed, TooManyOpenFiles) as exc:
         _say(f"vulnscan : {exc}")
         return 2
     except KeyboardInterrupt:

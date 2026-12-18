@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import socket
 import time
 
 import pytest
 
-from vulnscan.engines.native import scan_native
+from vulnscan.engines import native
+from vulnscan.engines.native import TooManyOpenFiles, scan_native
 
 
 @pytest.fixture
@@ -69,3 +71,29 @@ async def test_concurrency_bound(server):
     ports = [await server(b"x") for _ in range(5)]
     hosts = await scan_native(["127.0.0.1"], ports, timeout=0.5, concurrency=2)
     assert sorted(p.number for p in hosts[0].ports) == sorted(ports)
+
+
+async def test_too_many_open_files_is_retried(server, monkeypatch):
+    port = await server(b"SSH-2.0-OpenSSH_8.9\r\n")
+    real = asyncio.open_connection
+    failures = {"left": 2}
+
+    async def flaky(host, number):
+        if failures["left"]:
+            failures["left"] -= 1
+            raise OSError(errno.EMFILE, "Too many open files")
+        return await real(host, number)
+
+    monkeypatch.setattr(native.asyncio, "open_connection", flaky)
+    hosts = await scan_native(["127.0.0.1"], [port], timeout=1.0)
+    assert hosts and hosts[0].ports[0].number == port  # pas confondu avec un port fermé
+
+
+async def test_too_many_open_files_is_reported(monkeypatch):
+    async def exhausted(host, number):
+        raise OSError(errno.EMFILE, "Too many open files")
+
+    monkeypatch.setattr(native.asyncio, "open_connection", exhausted)
+    monkeypatch.setattr(native, "RETRIES", 2)
+    with pytest.raises(TooManyOpenFiles):
+        await scan_native(["127.0.0.1"], [1], timeout=1.0)

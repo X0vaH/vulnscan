@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 
 from vulnscan.fingerprint import identify
 from vulnscan.models import Host, Port
@@ -11,11 +12,33 @@ from vulnscan.models import Host, Port
 # Ports où le service attend qu'on parle en premier : on envoie une requête HTTP minimale.
 HTTP_PORTS = frozenset({80, 81, 591, 8000, 8008, 8080, 8081, 8888})
 MAX_BANNER = 1024
+# « Trop de fichiers ouverts » : manque de ressources sur notre machine, pas un port fermé.
+# 10024 = WSAEMFILE (Windows).
+NO_RESOURCES = frozenset({errno.EMFILE, errno.ENFILE, 10024})
+RETRIES = 20
+
+
+class TooManyOpenFiles(RuntimeError):
+    """Le système refuse d'ouvrir plus de connexions en même temps."""
+
+
+async def _connect(address: str, port: int, timeout: float):
+    """Ouvre la connexion ; réessaie un peu plus tard si le système manque de descripteurs."""
+    for attempt in range(RETRIES):
+        try:
+            return await asyncio.wait_for(asyncio.open_connection(address, port), timeout)
+        except OSError as exc:
+            if exc.errno not in NO_RESOURCES:
+                raise
+            await asyncio.sleep(0.05 * (attempt + 1))
+    raise TooManyOpenFiles(
+        "Le système refuse d'ouvrir autant de connexions : réduisez --simultanes."
+    )
 
 
 async def _probe(address: str, port: int, timeout: float) -> Port | None:
     try:
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(address, port), timeout)
+        reader, writer = await _connect(address, port, timeout)
     except (OSError, asyncio.TimeoutError):
         return None  # fermé, filtré ou injoignable
     banner: str | None = None

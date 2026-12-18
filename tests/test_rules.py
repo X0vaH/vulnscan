@@ -45,3 +45,14 @@ def test_http_without_https():
 
 def test_https_only_is_clean():
     assert evaluate([_host(443)]) == []
+
+
+def test_identified_service_beats_port_number():
+    # SSH sur le port 21 : pas d'alerte FTP. Service inconnu sur 80 : pas « web sans HTTPS ».
+    host = Host("192.0.2.1", [Port(21, Service(name="ssh")), Port(80, Service(name="ssh"))])
+    assert evaluate([host]) == []
+
+
+def test_unknown_service_falls_back_to_port():
+    (finding,) = evaluate([_host(21, 443)])
+    assert finding.title == "FTP sans chiffrement"

@@ -43,8 +43,11 @@ def parse_nmap_xml(xml: str) -> list[Host]:
             svc = p.find("service")
             service = Service()
             if svc is not None:
+                name = svc.get("name")
+                if name == "http" and svc.get("tunnel") == "ssl":
+                    name = "https"  # nmap note le HTTPS « http » dans un tunnel SSL
                 service = Service(
-                    name=svc.get("name"),
+                    name=name,
                     product=svc.get("product"),
                     version=svc.get("version"),
                     banner=svc.get("extrainfo"),
@@ -64,21 +67,31 @@ def scan_nmap(hosts: list[str], ports: list[int], timeout: float) -> list[Host]:
             "Nmap est introuvable. Installez-le (https://nmap.org/download) "
             "ou utilisez --moteur python."
         )
+    host_timeout = max(30, int(timeout * len(ports) * 2))
     cmd = [
         "nmap", "-sT", "-sV", "-Pn", "-n",
-        "--host-timeout", f"{max(30, int(timeout * len(ports) * 2))}s",
+        "--host-timeout", f"{host_timeout}s",
         "-p", ",".join(str(p) for p in ports),
         "-oX", "-", "-iL", "-",
     ]  # fmt: skip
-    done = subprocess.run(  # noqa: S603 — liste d'arguments fixe, sans shell
-        cmd,
-        input="\n".join(hosts),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+    if any(":" in h for h in hosts):
+        cmd.insert(1, "-6")  # sans « -6 », nmap ignore les adresses IPv6
+    try:
+        done = subprocess.run(  # noqa: S603 — liste d'arguments fixe, sans shell
+            cmd,
+            input="\n".join(hosts),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            # Garde-fou si nmap se fige : chaque machine a déjà sa limite --host-timeout.
+            timeout=host_timeout * len(hosts) + 60,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise NmapFailed(f"Nmap ne répond plus après {int(exc.timeout)} s.") from exc
+    except OSError as exc:
+        raise NmapFailed(f"Impossible de lancer Nmap : {exc}") from exc
     if done.returncode != 0:
         raise NmapFailed(f"Nmap a échoué : {done.stderr.strip() or done.returncode}")
     return parse_nmap_xml(done.stdout)

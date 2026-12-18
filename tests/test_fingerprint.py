@@ -52,3 +52,13 @@ def test_real_mysql():
 def test_openssh_for_windows():
     s = identify(22, "SSH-2.0-OpenSSH_for_Windows_8.1")
     assert (s.product, s.version) == ("OpenSSH", "8.1")
+
+
+def test_proftpd_keeps_letter_suffix():
+    s = identify(21, "220 ProFTPD 1.3.5e Server (Debian) [192.0.2.1]")
+    assert (s.product, s.version) == ("ProFTPD", "1.3.5e")
+
+
+def test_filezilla_keeps_letter_suffix():
+    s = identify(21, "220-FileZilla Server version 0.9.41b beta")
+    assert (s.product, s.version) == ("FileZilla ftpd", "0.9.41b")

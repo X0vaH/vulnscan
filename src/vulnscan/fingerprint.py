@@ -17,6 +17,10 @@ WELL_KNOWN: dict[int, str] = {
 }  # fmt: skip
 
 # (service, produit, expression) : le groupe « v » est la version, s'il est là.
+# Version avec suffixe éventuel (« 1.3.5e », « 1.3.6rc2 ») : le couper ferait croire à une
+# version plus ancienne et afficher des CVE déjà corrigées.
+_V = r"(?P<v>\d+(?:\.\d+)*[a-z]*\d*)"
+
 _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("ssh", "OpenSSH", re.compile(r"^SSH-[\d.]+-OpenSSH_(?:for_Windows_)?(?P<v>\d[\w.]*)")),
     ("ssh", "Dropbear sshd", re.compile(r"^SSH-[\d.]+-dropbear_(?P<v>[\w.]+)")),
@@ -29,11 +33,11 @@ _PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ),
     ("http", "lighttpd", re.compile(r"^Server: lighttpd(?:/(?P<v>[\d.]+))?", re.M | re.I)),
     ("ftp", "vsftpd", re.compile(r"^220.*vsFTPd (?P<v>[\d.]+)", re.I)),
-    ("ftp", "ProFTPD", re.compile(r"^220.*ProFTPD (?P<v>[\d.]+)", re.I)),
+    ("ftp", "ProFTPD", re.compile(rf"^220.*ProFTPD {_V}", re.I)),
     (
         "ftp",
         "FileZilla ftpd",
-        re.compile(r"^220.*FileZilla Server(?: version)? (?P<v>[\d.]+)", re.I),
+        re.compile(rf"^220.*FileZilla Server(?: version)? {_V}", re.I),
     ),
     ("smtp", "Postfix smtpd", re.compile(r"^220.*ESMTP Postfix", re.I)),
     ("smtp", "Exim smtpd", re.compile(r"^220.*Exim (?P<v>[\d.]+)", re.I)),

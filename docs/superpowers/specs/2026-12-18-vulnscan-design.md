@@ -35,7 +35,7 @@ signale les configurations à risque et produit un rapport HTML lisible.
 
 ## Contraintes
 
-- Python 3.11+, fonctionne sous Windows, macOS et Linux **sans droits administrateur** (scan TCP connect, pas de
+- Python 3.9+, fonctionne sous Windows, macOS et Linux **sans droits administrateur** (scan TCP connect, pas de
   paquets bruts).
 - Dépendances minimales : `jinja2` (gabarit HTML avec échappement automatique). Nmap et la clé NVD sont optionnels.
 - **Garde-fous légaux** : par défaut, seules les plages privées (RFC 1918, loopback, link-local) sont acceptées ;

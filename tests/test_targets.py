@@ -27,7 +27,11 @@ def test_too_large():
 
 
 @pytest.mark.parametrize("spec", ["192.168.1.0/33", "abc", ""])
-def test_invalid(spec):
+def test_invalid(spec, monkeypatch):
+    def no_dns(name):  # aucun vrai appel DNS pendant les tests
+        raise OSError("résolution désactivée")
+
+    monkeypatch.setattr("vulnscan.targets.socket.gethostbyname", no_dns)
     with pytest.raises(TargetError):
         parse_targets(spec, authorized=False)
 

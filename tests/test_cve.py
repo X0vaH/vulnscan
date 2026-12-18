@@ -185,6 +185,10 @@ def test_enrich_warns_on_unusable_version(tmp_path):
         ("8.0.32-0ubuntu0.22.04.2", "8.0.32"),
         ("2.4.29", "2.4.29"),
         ("1.1.1w", "1.1.1w"),
+        ("5.5.5-10.6.12-MariaDB-0ubuntu0.22.04.1", "10.6.12"),
+        ("2.4.41-rc1", None),
+        ("3.0~beta2", None),
+        ("1.3.6rc2", None),
         ("2.0.8 or later", None),
         ("for_Windows_8.1", None),
         ("", None),
@@ -243,3 +247,11 @@ def test_cpe_update_dash_means_no_update():
     assert not _affects(dash, ssh, "9.9p2")
     star = {"vulnerable": True, "criteria": "cpe:2.3:a:openbsd:openssh:9.9:*:*:*:*:*:*:*"}
     assert _affects(star, ssh, "9.9p2")
+
+
+def test_exact_version_with_letter_is_strict():
+    ftp = [("proftpd", "proftpd")]
+    lettered = {"vulnerable": True, "criteria": "cpe:2.3:a:proftpd:proftpd:1.3.5e:*:*:*:*:*:*:*"}
+    assert _affects(lettered, ftp, "1.3.5e")
+    assert not _affects(lettered, ftp, "1.3.5a")
+    assert not _affects(lettered, ftp, "1.3.5")
